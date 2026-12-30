@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="help_step_1_title">1. Install and start SSH</string>
+    <string name="help_step_2_title">2. If the ufw firewall is on</string>
+    <string name="help_step_3_title">3. Find the IP address</string>
+    <string name="help_step_4_title">4. Check this computer\u2019s fingerprint</string>
+    <string name="help_laptop_title">Using a laptop?</string>
+    <string name="help_laptop_body">A sleeping laptop can\u2019t be reached. To keep it awake with the lid closed, set HandleLidSwitch=ignore in /etc/systemd/logind.conf (and check HandleLidSwitchExternalPower), then reboot. Keep it ventilated.</string>
+    <string name="copy_all_commands">Copy all commands</string>
+    <string name="commands_copied">Commands copied</string>
+    <string name="fingerprint_copied">Fingerprint copied</string>
+    <string name="copy_command">Copy command</string>
+    <string name="open_settings">Open settings</string>
+    <string name="continue_action">Continue</string>
+    <string name="not_now">Not now</string>
+    <string name="back">Back</string>
+    <string name="show_password">Show password</string>
+    <string name="hide_password">Hide password</string>
+    <string name="testing_connection">Testing connection\u2026</string>
+    <string name="trusted_before">Trusted before</string>
+    <string name="received_now">Received now</string>
+    <string name="replace_key_confirm_title">Replace trusted key?</string>
+    <string name="replace_key_confirm_body">Only do this if you reinstalled Ubuntu or reset its SSH keys. You will need to verify the new fingerprint on the next step.</string>
+    <string name="replace_key_confirm_button">Yes, replace key</string>
+    <string name="security_warning">Security warning</string>
+    <string name="key_setting_up">Setting up key login\u2026</string>
+    <string name="key_setup_failed">Could not set up key login. Your password login is still working.</string>
+    <string name="remove_computer">Remove computer</string>
+    <string name="remove_computer_title">Remove this computer?</string>
+    <string name="remove_computer_body">Saved passwords, keys, and the trusted identity for this computer will be deleted from this phone. Unfinished transfers will be cancelled.</string>
+    <string name="edit_address">Edit address</string>
+    <string name="remember_password_hint">Encrypted on this phone</string>
+    <string name="welcome_req_ssh">SSH server running</string>
+    <string name="welcome_req_ssh_sub">openssh-server installed</string>
+    <string name="welcome_req_wifi">Same Wi-Fi network</string>
+    <string name="welcome_req_wifi_sub">Phone and computer</string>
+    <string name="error_timeout">Connection timed out after 15 seconds. Check your computer is awake and reachable.</string>
+    <string name="fingerprint_label">Fingerprint received</string>
+    <string name="command_fingerprint">ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub</string>
+    <string name="help_cmd_install">sudo apt update &amp;&amp; sudo apt install openssh-server\nsudo systemctl enable --now ssh</string>
+    <string name="help_cmd_ufw">sudo ufw allow OpenSSH</string>
+    <string name="help_cmd_ip">hostname -I</string>
+    <string name="help_all_commands">sudo apt update &amp;&amp; sudo apt install openssh-server\nsudo systemctl enable --now ssh\nsudo ufw allow OpenSSH\nhostname -I\nssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub</string>
+</resources>

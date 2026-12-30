@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <!-- Exclude database and Keystore-encrypted secrets from Android backup (F002 / security rule). -->
+    <exclude domain="database" path="pocketsftp.db" />
+    <exclude domain="database" path="pocketsftp.db-wal" />
+    <exclude domain="database" path="pocketsftp.db-shm" />
+</full-backup-content>

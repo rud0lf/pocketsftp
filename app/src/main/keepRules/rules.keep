@@ -1,0 +1,12 @@
+# SSHJ 0.50.0 + BouncyCastle 1.87 rules (verified in technical spike on API 37)
+-keep class net.schmizz.sshj.** { *; }
+-dontwarn net.schmizz.sshj.**
+-dontwarn com.hierynomus.**
+-dontwarn com.jcraft.jzlib.**
+-dontwarn net.i2p.crypto.eddsa.**
+-keep class org.bouncycastle.jce.provider.** { *; }
+-keep class org.bouncycastle.jcajce.provider.** { *; }
+-keep class org.bouncycastle.pqc.jcajce.provider.** { *; }
+-dontwarn org.bouncycastle.**
+-dontwarn javax.naming.**
+-dontwarn org.slf4j.**

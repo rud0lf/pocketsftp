@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">PocketSFTP</string>
+
+    <string name="welcome_title">Move files to your computer</string>
+    <string name="welcome_body">No commands. Set up once, then send and fetch files in a few taps.</string>
+    <string name="add_computer">Add your computer</string>
+    <string name="setup_help">Show me how to set up</string>
+
+    <string name="field_name">Name</string>
+    <string name="field_host">Host or IP address</string>
+    <string name="field_port">Port</string>
+    <string name="field_username">Username</string>
+    <string name="field_password">Password</string>
+    <string name="remember_password">Remember password</string>
+    <string name="test_connection">Test connection</string>
+
+    <string name="network_title">Allow local network access</string>
+    <string name="network_body">PocketSFTP needs this to reach your computer on your Wi-Fi. Android will ask you next.</string>
+    <string name="trust_title">Is this your computer?</string>
+    <string name="trust_body">Run this on the computer and compare the result:</string>
+    <string name="trust_confirm">It matches, trust</string>
+    <string name="changed_title">This computer\u2019s identity changed</string>
+    <string name="changed_body">Connection stopped. Nothing was sent. This happens after reinstalling Ubuntu, but it can also mean another device is posing as your computer.</string>
+    <string name="keep_blocked">Keep blocked</string>
+    <string name="replace_key">I reinstalled it: replace key\u2026</string>
+    <string name="key_title">Stop asking for your password</string>
+    <string name="key_body">We create a key on this phone and add it to your computer. We test it before removing the saved password.</string>
+    <string name="key_setup">Set up key login</string>
+    <string name="key_skip">Keep using password</string>
+
+    <string name="tab_phone">Phone</string>
+    <string name="tab_computer">Computer</string>
+    <string name="access_title">Show your phone\u2019s files</string>
+    <string name="access_body">To browse and send folders from inside PocketSFTP, allow \u201cAll files access\u201d on the next Android screen. Files leave your phone only when you upload them.</string>
+    <string name="access_allow">Allow access</string>
+    <string name="access_picker">Use Android file picker instead</string>
+    <string name="change_destination">Change destination</string>
+    <string name="upload_here">Upload here</string>
+    <string name="new_button">New</string>
+    <string name="upload_files">Upload files</string>
+    <string name="upload_folder">Upload folder</string>
+    <string name="new_folder">New folder</string>
+    <string name="rename_move">Rename or move</string>
+    <string name="upload">Upload</string>
+    <string name="download">Download</string>
+    <string name="cancel">Cancel</string>
+    <string name="create">Create</string>
+    <string name="save">Save</string>
+    <string name="delete_permanently">Delete permanently</string>
+    <plurals name="selected_count">
+        <item quantity="one">%d selected</item>
+        <item quantity="other">%d selected</item>
+    </plurals>
+    <plurals name="delete_title">
+        <item quantity="one">Delete %d item?</item>
+        <item quantity="other">Delete %d items?</item>
+    </plurals>
+
+    <string name="transfers">Transfers</string>
+    <string name="no_transfers">No transfers yet</string>
+    <string name="no_transfers_body">Uploads and downloads will appear here.</string>
+    <string name="go_to_files">Go to files</string>
+    <string name="exists_title">File already exists</string>
+    <string name="keep_both">Keep both</string>
+    <string name="replace">Replace</string>
+    <string name="skip">Skip</string>
+    <string name="apply_all">Apply to all conflicts</string>
+    <string name="retry_failed">Retry failed</string>
+    <string name="summary_counts">%1$d done, %2$d skipped, %3$d failed</string>
+
+    <string name="unreachable_title">Can\u2019t reach your computer</string>
+    <string name="unreachable_body">Check it is awake and on the same Wi-Fi. Its IP address may also have changed.</string>
+    <string name="try_again">Try again</string>
+    <string name="empty_folder">This folder is empty</string>
+    <string name="phone_files_empty_body">Connect your computer to send files from this phone.</string>
+    <string name="computer_files_empty_body">Add your computer to browse its folders here.</string>
+    <string name="settings_title">Settings</string>
+    <string name="computers_title">Computers</string>
+    <string name="help_title">Set up your computer</string>
+    <string name="browse_phone_preview">Browse phone files</string>
+
+    <string name="error_required">Enter the %1$s</string>
+    <string name="error_port">Use a number from 1 to 65535</string>
+    <string name="error_login">Username or password not accepted. Check both and try again.</string>
+    <string name="error_refused">SSH isn\u2019t running on this computer, or the port is wrong</string>
+    <string name="error_sftp_off">File transfer is turned off on this computer</string>
+    <string name="error_permission">You can\u2019t write to %1$s. Choose a folder in your home.</string>
+    <string name="error_space">Not enough space on %1$s. Free up %2$s and resume.</string>
+    <string name="error_name">Names can\u2019t be empty or contain /</string>
+    <string name="error_exists">A folder with this name exists</string>
+    <string name="error_network_denied">Local network access is off, so your computer can\u2019t be reached.</string>
+</resources>

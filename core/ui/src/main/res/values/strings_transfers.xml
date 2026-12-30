@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pause_all">Pause all</string>
+    <string name="resume_all">Resume all</string>
+    <string name="pause">Pause</string>
+    <string name="resume">Resume</string>
+    <string name="retry">Retry</string>
+    <string name="resolve">Resolve</string>
+    <string name="section_in_progress">In progress</string>
+    <string name="section_needs_choice">Needs your choice</string>
+    <string name="section_queued">Queued</string>
+    <string name="section_done">Done</string>
+    <string name="state_queued">Queued</string>
+    <string name="state_active">Transferring</string>
+    <string name="state_paused">Paused</string>
+    <string name="state_waiting_network">Waiting for Wi-Fi</string>
+    <string name="state_conflict">Waiting for your choice</string>
+    <string name="state_done">Done</string>
+    <string name="state_skipped">Skipped: already exists</string>
+    <string name="state_failed">Failed</string>
+    <string name="state_cancelled">Cancelled</string>
+    <string name="conflict_body">%1$s already exists in %2$s.</string>
+    <string name="transfer_progress_counts">%1$d of %2$d done</string>
+    <string name="eta_seconds">%1$d s left</string>
+    <string name="eta_minutes">%1$d min left</string>
+    <string name="clear_list">Clear</string>
+</resources>

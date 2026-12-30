@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="confirm_upload_title">Upload %1$d items</string>
+    <string name="confirm_download_title">Download %1$d items</string>
+    <string name="from_this_phone">From this phone</string>
+    <string name="from_computer">From %1$s</string>
+    <string name="to_label">To</string>
+    <string name="save_to_label">Save to</string>
+    <string name="default_label">Default</string>
+    <string name="change_action">Change</string>
+    <string name="choose_folder_title">Choose folder</string>
+    <string name="on_computer">On %1$s</string>
+    <string name="download_default_note">Android does not let apps pick the storage root or the Download folder itself.</string>
+    <string name="transfer_queued_snackbar">Added to transfer queue</string>
+    <string name="upload_failed_prefix">Could not start upload</string>
+    <string name="download_failed_prefix">Could not start download</string>
+</resources>

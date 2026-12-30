@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="summary_title">Transfer summary</string>
+    <string name="see_summary">See summary</string>
+    <string name="done_button">Done</string>
+    <string name="settings_section_files">Files</string>
+    <string name="settings_download_location">Download location</string>
+    <string name="settings_if_exists">If a file exists</string>
+    <string name="settings_ask_every_time">Ask every time</string>
+    <string name="settings_section_security">Security</string>
+    <string name="settings_key_login">Key login</string>
+    <string name="settings_key_on">On for %1$s</string>
+    <string name="settings_key_off">Using password</string>
+    <string name="settings_crash_reporting">Share crash reports</string>
+    <string name="settings_crash_reporting_sub">Off by default. Strips hosts, usernames, paths, and file names.</string>
+    <string name="settings_section_more">More</string>
+    <string name="settings_notifications">Notifications</string>
+    <string name="settings_notifications_sub">Transfer progress and results</string>
+    <string name="share_title">Send to computer</string>
+    <string name="share_count_label">%1$d item(s) shared</string>
+    <string name="share_no_computer">Add your computer first to send shared files.</string>
+    <string name="share_copy_failed">Not enough space or cannot read shared file.</string>
+</resources>
