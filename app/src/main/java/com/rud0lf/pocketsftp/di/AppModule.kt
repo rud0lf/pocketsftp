@@ -31,6 +31,7 @@ import com.rud0lf.pocketsftp.core.api.Prompt
 import com.rud0lf.pocketsftp.core.api.ProtocolProvider
 import com.rud0lf.pocketsftp.core.api.ReconnectReason
 import com.rud0lf.pocketsftp.core.api.ReconnectRequiredException
+import com.rud0lf.pocketsftp.core.api.ReconnectStatus
 import com.rud0lf.pocketsftp.core.api.RemoteSession
 import com.rud0lf.pocketsftp.core.api.Secret
 import com.rud0lf.pocketsftp.core.api.ServerIdentity
@@ -59,10 +60,14 @@ import com.rud0lf.pocketsftp.transfer.engine.TransferEngine
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -208,6 +213,7 @@ class ActiveBrowseSessionHolder @Inject constructor() {
 
 @Singleton
 class SavedSessionConnector @Inject constructor(
+    @ApplicationContext private val context: Context,
     private val profileRepository: ProfileRepository,
     private val credentialStore: CredentialStore,
     private val identityStore: ServerIdentityStore,
@@ -216,33 +222,72 @@ class SavedSessionConnector @Inject constructor(
     private val sessionHolder: ActiveBrowseSessionHolder,
 ) {
     private val mutex = kotlinx.coroutines.sync.Mutex()
+    private val cancelGeneration = AtomicLong(0L)
+    private val _status = MutableStateFlow<ReconnectStatus>(ReconnectStatus.Idle)
+    val status: StateFlow<ReconnectStatus> = _status.asStateFlow()
+
+    /** Immediately dismisses live progress and prevents any in-flight retry from re-trying or committing. */
+    fun cancelReconnect() {
+        cancelGeneration.incrementAndGet()
+        _status.value = ReconnectStatus.Idle
+    }
+
+    private fun hasAnyActiveNetwork(): Boolean {
+        val cm = context.getSystemService(android.net.ConnectivityManager::class.java) ?: return true
+        return cm.activeNetwork != null
+    }
 
     /**
      * Checks that an active, alive SFTP session exists. If disconnected, attempts to reconnect
      * seamlessly using the saved key (or remembered password) with up to [MAX_RETRIES] retries
-     * for transient network errors. Stops immediately on auth/key/permission failures.
+     * for transient network errors (6 s timeout each). Fails fast if there is no active network,
+     * and stops immediately on auth/key/permission failures.
      */
     suspend fun ensureConnected(): Result<Unit> = withContext(Dispatchers.IO) {
         val existing = sessionHolder.session
         if (existing != null && existing.isAlive) return@withContext Result.success(Unit)
+        val gen = cancelGeneration.get()
+        val label = profileRepository.getPrimary()?.label ?: "your computer"
 
-        var lastError: ReconnectRequiredException? = null
-        repeat(MAX_RETRIES + 1) {
-            val result = connectOnceLocked()
-            if (result.isSuccess) return@withContext result
-            val err = result.exceptionOrNull() as? ReconnectRequiredException
-                ?: return@withContext result
-            lastError = err
-            if (err.reason != ReconnectReason.UNREACHABLE) {
-                return@withContext Result.failure(err)
+        try {
+            var lastError: ReconnectRequiredException? = null
+            for (attempt in 1..(MAX_RETRIES + 1)) {
+                if (gen != cancelGeneration.get()) {
+                    return@withContext Result.failure(
+                        ReconnectRequiredException(
+                            ReconnectReason.UNREACHABLE,
+                            "Reconnection cancelled. Tap Reconnect when you\u2019re ready.",
+                        )
+                    )
+                }
+                if (!hasAnyActiveNetwork()) {
+                    return@withContext Result.failure(
+                        ReconnectRequiredException(
+                            ReconnectReason.UNREACHABLE,
+                            "No network connection. Turn on Wi-Fi and reconnect to $label.",
+                        )
+                    )
+                }
+                val result = connectOnceLocked(gen, label, attempt, MAX_RETRIES + 1)
+                if (result.isSuccess) return@withContext result
+                val err = result.exceptionOrNull() as? ReconnectRequiredException
+                    ?: return@withContext result
+                lastError = err
+                if (err.reason != ReconnectReason.UNREACHABLE) {
+                    return@withContext Result.failure(err)
+                }
+            }
+            Result.failure(
+                lastError ?: ReconnectRequiredException(
+                    ReconnectReason.UNREACHABLE,
+                    "Can\u2019t reach $label. Make sure it\u2019s awake on Wi-Fi and try again.",
+                )
+            )
+        } finally {
+            if (gen == cancelGeneration.get()) {
+                _status.value = ReconnectStatus.Idle
             }
         }
-        Result.failure(
-            lastError ?: ReconnectRequiredException(
-                ReconnectReason.UNREACHABLE,
-                "Can\u2019t reach your computer. Make sure it\u2019s awake on Wi-Fi and try again.",
-            )
-        )
     }
 
     /**
@@ -252,57 +297,103 @@ class SavedSessionConnector @Inject constructor(
      */
     suspend fun <T> withRemoteSession(block: suspend (SftpFileSystem) -> T): T =
         withContext(Dispatchers.IO) {
-            var retriesLeft = MAX_RETRIES
-            while (true) {
-                val active = sessionHolder.session?.takeIf { it.isAlive } ?: run {
-                    connectOnceLocked().getOrElse { err ->
-                        val req = err as? ReconnectRequiredException
-                        if (req != null && req.reason != ReconnectReason.UNREACHABLE) throw req
-                        if (retriesLeft <= 0) {
-                            throw req ?: ReconnectRequiredException(
-                                ReconnectReason.UNREACHABLE,
-                                "Can\u2019t reach your computer. Make sure it\u2019s awake on Wi-Fi and try again.",
-                                err,
-                            )
-                        }
-                        retriesLeft -= 1
-                        continue
-                    }
-                    sessionHolder.session ?: throw ReconnectRequiredException(
-                        ReconnectReason.UNREACHABLE,
-                        "Not connected to your computer yet.",
-                    )
-                }
-
-                val sftp = active.files as? SftpFileSystem
-                    ?: throw ReconnectRequiredException(
-                        ReconnectReason.UNREACHABLE,
-                        "Not connected to your computer yet.",
-                    )
-
-                try {
-                    return@withContext block(sftp)
-                } catch (t: Throwable) {
-                    if (t is CancellationException) throw t
-                    if (!isTransportDrop(t)) throw t
-                    sessionHolder.invalidate(active)
-                    if (retriesLeft <= 0) {
+            val gen = cancelGeneration.get()
+            val label = profileRepository.getPrimary()?.label ?: "your computer"
+            var attemptNumber = 0
+            try {
+                while (true) {
+                    if (gen != cancelGeneration.get()) {
                         throw ReconnectRequiredException(
-                            reason = ReconnectReason.UNREACHABLE,
-                            message = "Lost connection to your computer. Make sure it\u2019s awake on Wi-Fi and reconnect.",
-                            cause = t,
+                            ReconnectReason.UNREACHABLE,
+                            "Reconnection cancelled. Tap Reconnect when you\u2019re ready.",
                         )
                     }
-                    retriesLeft -= 1
+                    val active = sessionHolder.session?.takeIf { it.isAlive } ?: run {
+                        attemptNumber += 1
+                        if (!hasAnyActiveNetwork()) {
+                            throw ReconnectRequiredException(
+                                ReconnectReason.UNREACHABLE,
+                                "No network connection. Turn on Wi-Fi and reconnect to $label.",
+                            )
+                        }
+                        connectOnceLocked(gen, label, attemptNumber, MAX_RETRIES + 1).getOrElse { err ->
+                            val req = err as? ReconnectRequiredException
+                            if (req != null && req.reason != ReconnectReason.UNREACHABLE) throw req
+                            if (attemptNumber >= MAX_RETRIES + 1) {
+                                throw req ?: ReconnectRequiredException(
+                                    ReconnectReason.UNREACHABLE,
+                                    "Can\u2019t reach $label. Make sure it\u2019s awake on Wi-Fi and try again.",
+                                    err,
+                                )
+                            }
+                            continue
+                        }
+                        sessionHolder.session ?: throw ReconnectRequiredException(
+                            ReconnectReason.UNREACHABLE,
+                            "Not connected to $label yet.",
+                        )
+                    }
+
+                    val sftp = active.files as? SftpFileSystem
+                        ?: throw ReconnectRequiredException(
+                            ReconnectReason.UNREACHABLE,
+                            "Not connected to $label yet.",
+                        )
+
+                    try {
+                        val value = block(sftp)
+                        if (gen == cancelGeneration.get()) {
+                            _status.value = ReconnectStatus.Idle
+                        }
+                        return@withContext value
+                    } catch (t: Throwable) {
+                        if (t is CancellationException) throw t
+                        if (gen != cancelGeneration.get()) {
+                            throw ReconnectRequiredException(
+                                ReconnectReason.UNREACHABLE,
+                                "Reconnection cancelled. Tap Reconnect when you\u2019re ready.",
+                                t,
+                            )
+                        }
+                        if (!isTransportDrop(t)) throw t
+                        sessionHolder.invalidate(active)
+                        if (attemptNumber >= MAX_RETRIES + 1) {
+                            throw ReconnectRequiredException(
+                                reason = ReconnectReason.UNREACHABLE,
+                                message = "Lost connection to $label. Make sure it\u2019s awake on Wi-Fi and reconnect.",
+                                cause = t,
+                            )
+                        }
+                    }
+                }
+            } finally {
+                if (gen == cancelGeneration.get()) {
+                    _status.value = ReconnectStatus.Idle
                 }
             }
             @Suppress("UNREACHABLE_CODE")
             error("unreachable")
         }
 
-    private suspend fun connectOnceLocked(): Result<Unit> {
+    private suspend fun connectOnceLocked(
+        gen: Long,
+        label: String,
+        attempt: Int,
+        totalAttempts: Int,
+    ): Result<Unit> {
+        if (gen == cancelGeneration.get()) {
+            _status.value = ReconnectStatus.Reconnecting(label, attempt, totalAttempts)
+        }
         mutex.lock()
         try {
+            if (gen != cancelGeneration.get()) {
+                return Result.failure(
+                    ReconnectRequiredException(
+                        ReconnectReason.UNREACHABLE,
+                        "Reconnection cancelled. Tap Reconnect when you\u2019re ready.",
+                    )
+                )
+            }
             val current = sessionHolder.session
             if (current != null && current.isAlive) return Result.success(Unit)
             if (current != null) sessionHolder.invalidate(current)
@@ -340,6 +431,10 @@ class SavedSessionConnector @Inject constructor(
                 )
             }
 
+            if (gen == cancelGeneration.get()) {
+                _status.value = ReconnectStatus.Reconnecting(profile.label, attempt, totalAttempts)
+            }
+
             val authSource = object : AuthSource {
                 override suspend fun methods(): List<AuthMethod> = buildList {
                     if (savedKey != null) add(AuthMethod.PUBLIC_KEY)
@@ -372,7 +467,17 @@ class SavedSessionConnector @Inject constructor(
                     trust = verifier,
                     auth = authSource,
                     preferredHostKeyAlgorithm = storedIdentity.algorithm,
+                    timeoutMs = AUTO_RECONNECT_TIMEOUT_MS,
                 )
+                if (gen != cancelGeneration.get()) {
+                    runCatching { session.close() }
+                    return Result.failure(
+                        ReconnectRequiredException(
+                            ReconnectReason.UNREACHABLE,
+                            "Reconnection cancelled. Tap Reconnect when you\u2019re ready.",
+                        )
+                    )
+                }
                 sessionHolder.replace(session, profile.id)
                 Result.success(Unit)
             } catch (e: SftpConnectionException) {
@@ -426,6 +531,7 @@ class SavedSessionConnector @Inject constructor(
 
     private companion object {
         const val MAX_RETRIES = 2
+        const val AUTO_RECONNECT_TIMEOUT_MS = 6_000
     }
 }
 
@@ -645,6 +751,8 @@ class HiltBrowserGateway @Inject constructor(
     private val prefs = context.getSharedPreferences("pocketsftp_browser_prefs", Context.MODE_PRIVATE)
 
     override val allFilesFlavor: Boolean = BuildConfig.ALL_FILES_FLAVOR
+    override val reconnectStatus: StateFlow<ReconnectStatus> = sessionConnector.status
+    override fun cancelReconnect() = sessionConnector.cancelReconnect()
 
     override fun phoneAccessMode(): PhoneAccessMode {
         if (!allFilesFlavor || phoneAccess.requirement == null) return PhoneAccessMode.PICKER_ONLY

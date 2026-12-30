@@ -66,7 +66,7 @@ object TransferNotifications {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         return NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.stat_sys_upload)
+            .setSmallIcon(R.drawable.ic_stat_pocketsftp)
             .setContentTitle(title)
             .setContentText(text)
             .setOngoing(true)
@@ -87,7 +87,7 @@ object TransferNotifications {
         ensureChannel(context)
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
         val notif = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.stat_sys_upload_done)
+            .setSmallIcon(R.drawable.ic_stat_pocketsftp)
             .setContentTitle(title)
             .setContentText(text)
             .setAutoCancel(true)

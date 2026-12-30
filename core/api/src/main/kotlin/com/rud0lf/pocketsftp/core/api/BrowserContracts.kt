@@ -1,6 +1,8 @@
 package com.rud0lf.pocketsftp.core.api
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 
 public enum class BrowserSortField {
     NAME,
@@ -21,6 +23,9 @@ public enum class PhoneAccessMode {
 
 public interface BrowserGateway {
     public val allFilesFlavor: Boolean
+    public val reconnectStatus: StateFlow<ReconnectStatus>
+        get() = MutableStateFlow(ReconnectStatus.Idle)
+    public fun cancelReconnect() {}
     public fun phoneAccessMode(): PhoneAccessMode
     public fun requestAllFilesAccess(): PermissionAction
     public fun markPhoneAccessPrompted()

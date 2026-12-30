@@ -183,7 +183,7 @@ fun PocketSftpApp(
             onRequestLocalNetworkPermission = onRequestLocalNetworkPermission,
             onEnterBrowser = {
                 navController.navigate(BrowserRoutes.MAIN) {
-                    popUpTo(ConnectRoutes.WELCOME) { inclusive = true }
+                    popUpTo(navController.graph.findStartDestination().id) { inclusive = true }
                     launchSingleTop = true
                 }
             },

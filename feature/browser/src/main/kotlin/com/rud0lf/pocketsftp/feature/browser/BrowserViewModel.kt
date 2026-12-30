@@ -14,6 +14,7 @@ import com.rud0lf.pocketsftp.core.api.PathNameValidator
 import com.rud0lf.pocketsftp.core.api.PhoneAccessMode
 import com.rud0lf.pocketsftp.core.api.ReconnectReason
 import com.rud0lf.pocketsftp.core.api.ReconnectRequiredException
+import com.rud0lf.pocketsftp.core.api.ReconnectStatus
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -119,6 +120,7 @@ sealed interface BrowserAction {
     data object UsePickerInstead : BrowserAction
     data object AccessStateChanged : BrowserAction
     data object ClearSnackbar : BrowserAction
+    data object CancelReconnect : BrowserAction
 }
 
 @HiltViewModel
@@ -139,6 +141,7 @@ class BrowserViewModel @Inject constructor(
         )
     )
     val state: StateFlow<BrowserUiState> = _state.asStateFlow()
+    val reconnectStatus: StateFlow<ReconnectStatus> = gateway.reconnectStatus
 
     private var rawItems: List<FileNode> = emptyList()
     private var skeletonJob: Job? = null
@@ -334,6 +337,22 @@ class BrowserViewModel @Inject constructor(
                 }
             }
             BrowserAction.ClearSnackbar -> _state.update { it.copy(snackbarMessage = null) }
+            BrowserAction.CancelReconnect -> {
+                gateway.cancelReconnect()
+                loadJob?.cancel()
+                skeletonJob?.cancel()
+                _state.update {
+                    it.copy(
+                        isLoading = false,
+                        showSkeleton = false,
+                        isRefreshing = false,
+                        overlay = BrowserOverlay.ReconnectPrompt(
+                            ReconnectReason.UNREACHABLE,
+                            "Reconnection cancelled. Tap Reconnect when you\u2019re ready.",
+                        ),
+                    )
+                }
+            }
         }
     }
 

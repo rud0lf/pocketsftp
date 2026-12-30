@@ -46,6 +46,7 @@ import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
@@ -115,9 +116,6 @@ import java.util.Locale
 
 object BrowserRoutes {
     const val MAIN = "browser"
-    const val PHONE_FILES = "phone"
-    const val COMPUTER_FILES = "files"
-    const val FOLDER_PICKER = "computer/pick-folder"
 }
 
 /**
@@ -156,6 +154,7 @@ fun NavGraphBuilder.browserGraph(
 
         val phoneState by phoneVm.state.collectAsStateWithLifecycle()
         val computerState by computerVm.state.collectAsStateWithLifecycle()
+        val reconnectStatus by phoneVm.reconnectStatus.collectAsStateWithLifecycle()
         val pagerState = rememberPagerState(initialPage = 0, pageCount = { 2 })
         val scope = rememberCoroutineScope()
         val activeState = if (pagerState.currentPage == 0) phoneState else computerState
@@ -312,6 +311,37 @@ fun NavGraphBuilder.browserGraph(
                 }
             },
         )
+
+        val rs = reconnectStatus
+        if (rs is com.rud0lf.pocketsftp.core.api.ReconnectStatus.Reconnecting &&
+            activeState.overlay !is BrowserOverlay.ReconnectPrompt
+        ) {
+            AlertDialog(
+                onDismissRequest = { /* Keep visible until retry finishes or user taps Cancel */ },
+                title = { Text("Reconnecting\u2026") },
+                text = {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(Dimens.space4),
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(24.dp),
+                            strokeWidth = 2.5.dp,
+                        )
+                        Text(
+                            text = "Trying to reach ${rs.label} (attempt ${rs.attempt} of ${rs.maxAttempts})",
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                },
+                confirmButton = {},
+                dismissButton = {
+                    TextButton(onClick = { activeVm.onAction(BrowserAction.CancelReconnect) }) {
+                        Text(stringResource(CoreUiR.string.cancel))
+                    }
+                },
+            )
+        }
     }
 }
 

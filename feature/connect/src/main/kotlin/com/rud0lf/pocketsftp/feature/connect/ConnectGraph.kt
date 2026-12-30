@@ -3,6 +3,7 @@ package com.rud0lf.pocketsftp.feature.connect
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -31,7 +32,6 @@ import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Laptop
 import androidx.compose.material.icons.rounded.Shield
-import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.Warning
@@ -64,6 +64,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -187,11 +188,20 @@ internal fun WelcomeScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Spacer(modifier = Modifier.weight(1.1f))
-                PocketHeroTile(
-                    icon = Icons.Rounded.SwapVert,
-                    size = 84.dp,
-                    iconSize = 40.dp,
-                )
+                Box(
+                    modifier = Modifier
+                        .size(84.dp)
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(MaterialTheme.colorScheme.primary),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painter = painterResource(CoreUiR.drawable.ic_pocketsftp_mark),
+                        contentDescription = stringResource(CoreUiR.string.app_name),
+                        tint = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.size(46.dp),
+                    )
+                }
                 Spacer(modifier = Modifier.height(Dimens.space6))
                 Text(
                     text = stringResource(CoreUiR.string.welcome_title),

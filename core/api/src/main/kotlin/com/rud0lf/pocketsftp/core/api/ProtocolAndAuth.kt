@@ -111,6 +111,15 @@ public class ReconnectRequiredException(
     cause: Throwable? = null,
 ) : RuntimeException(message, cause)
 
+public sealed interface ReconnectStatus {
+    public data object Idle : ReconnectStatus
+    public data class Reconnecting(
+        public val label: String,
+        public val attempt: Int,
+        public val maxAttempts: Int,
+    ) : ReconnectStatus
+}
+
 public interface ProtocolProvider {
     public val id: ProtocolId
     public suspend fun connect(
@@ -118,6 +127,7 @@ public interface ProtocolProvider {
         trust: IdentityVerifier,
         auth: AuthSource,
         preferredHostKeyAlgorithm: String? = null,
+        timeoutMs: Int? = null,
     ): RemoteSession
 }
 

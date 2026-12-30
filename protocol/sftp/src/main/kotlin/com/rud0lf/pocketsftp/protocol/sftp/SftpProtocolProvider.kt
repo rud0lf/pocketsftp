@@ -58,9 +58,10 @@ class SftpProtocolProvider(
         trust: IdentityVerifier,
         auth: AuthSource,
         preferredHostKeyAlgorithm: String?,
+        timeoutMs: Int?,
     ): RemoteSession = withContext(Dispatchers.IO) {
         SftpSecurity.ensureInitialized()
-        val client = buildClient()
+        val client = buildClient(timeoutMs ?: connectTimeoutMs)
         var unknownIdentity: ServerIdentity? = null
         var changedExpected: String? = null
         var changedReceived: ServerIdentity? = null
@@ -149,11 +150,11 @@ class SftpProtocolProvider(
         SftpRemoteSession(client, sftp, files, keySetup)
     }
 
-    private fun buildClient(): SSHClient {
+    private fun buildClient(timeoutMs: Int): SSHClient {
         val config = DefaultConfig()
         val client = SSHClient(config)
-        client.connectTimeout = connectTimeoutMs
-        client.timeout = connectTimeoutMs
+        client.connectTimeout = timeoutMs
+        client.timeout = timeoutMs
         socketFactoryProvider()?.let { client.socketFactory = it }
         return client
     }
