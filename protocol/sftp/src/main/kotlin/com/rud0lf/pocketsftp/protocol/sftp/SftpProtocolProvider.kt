@@ -15,6 +15,9 @@ import com.rud0lf.pocketsftp.core.api.ProtocolProvider
 import com.rud0lf.pocketsftp.core.api.RemoteSession
 import com.rud0lf.pocketsftp.core.api.ServerIdentity
 import com.rud0lf.pocketsftp.core.api.Verdict
+import com.hierynomus.sshj.transport.cipher.BlockCiphers
+import com.hierynomus.sshj.transport.cipher.ChachaPolyCiphers
+import com.hierynomus.sshj.transport.cipher.GcmCiphers
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -152,6 +155,15 @@ class SftpProtocolProvider(
 
     private fun buildClient(timeoutMs: Int): SSHClient {
         val config = DefaultConfig()
+        // Prefer hardware-accelerated AES-GCM (via Android Conscrypt) ahead of pure-Java ChaCha20.
+        config.cipherFactories = listOf(
+            GcmCiphers.AES128GCM(),
+            GcmCiphers.AES256GCM(),
+            BlockCiphers.AES128CTR(),
+            BlockCiphers.AES192CTR(),
+            BlockCiphers.AES256CTR(),
+            ChachaPolyCiphers.CHACHA_POLY_OPENSSH(),
+        )
         val client = SSHClient(config)
         client.connectTimeout = timeoutMs
         client.timeout = timeoutMs

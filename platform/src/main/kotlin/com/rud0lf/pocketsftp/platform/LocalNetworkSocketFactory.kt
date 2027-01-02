@@ -30,22 +30,41 @@ class LocalNetworkSocketFactory(
         }
     }
 
+    private fun tune(socket: Socket): Socket {
+        runCatching { socket.tcpNoDelay = true }
+        runCatching { socket.sendBufferSize = SOCKET_BUFFER_BYTES }
+        runCatching { socket.receiveBufferSize = SOCKET_BUFFER_BYTES }
+        return socket
+    }
+
     override fun createSocket(): Socket =
-        preferredNetwork()?.socketFactory?.createSocket() ?: getDefault().createSocket()
+        tune(preferredNetwork()?.socketFactory?.createSocket() ?: getDefault().createSocket())
 
     override fun createSocket(host: String, port: Int): Socket =
-        preferredNetwork()?.socketFactory?.createSocket(host, port)
-            ?: getDefault().createSocket(host, port)
+        tune(
+            preferredNetwork()?.socketFactory?.createSocket(host, port)
+                ?: getDefault().createSocket(host, port)
+        )
 
     override fun createSocket(host: String, port: Int, localHost: InetAddress, localPort: Int): Socket =
-        preferredNetwork()?.socketFactory?.createSocket(host, port, localHost, localPort)
-            ?: getDefault().createSocket(host, port, localHost, localPort)
+        tune(
+            preferredNetwork()?.socketFactory?.createSocket(host, port, localHost, localPort)
+                ?: getDefault().createSocket(host, port, localHost, localPort)
+        )
 
     override fun createSocket(host: InetAddress, port: Int): Socket =
-        preferredNetwork()?.socketFactory?.createSocket(host, port)
-            ?: getDefault().createSocket(host, port)
+        tune(
+            preferredNetwork()?.socketFactory?.createSocket(host, port)
+                ?: getDefault().createSocket(host, port)
+        )
 
     override fun createSocket(address: InetAddress, port: Int, localAddress: InetAddress, localPort: Int): Socket =
-        preferredNetwork()?.socketFactory?.createSocket(address, port, localAddress, localPort)
-            ?: getDefault().createSocket(address, port, localAddress, localPort)
+        tune(
+            preferredNetwork()?.socketFactory?.createSocket(address, port, localAddress, localPort)
+                ?: getDefault().createSocket(address, port, localAddress, localPort)
+        )
+
+    private companion object {
+        const val SOCKET_BUFFER_BYTES = 1 * 1024 * 1024
+    }
 }
