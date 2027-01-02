@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
+import net.schmizz.concurrent.Promise
 import net.schmizz.sshj.sftp.FileAttributes
 import net.schmizz.sshj.sftp.FileMode
 import net.schmizz.sshj.sftp.OpenMode
@@ -30,6 +31,7 @@ import net.schmizz.sshj.sftp.Response
 import net.schmizz.sshj.sftp.SFTPClient
 import net.schmizz.sshj.sftp.SFTPException
 import java.time.Instant
+import java.util.ArrayDeque
 import java.util.EnumSet
 import java.util.concurrent.TimeUnit
 
@@ -179,18 +181,148 @@ class SftpFileSystem(
     }
 
     override suspend fun openRead(ref: NodeRef, offset: Long): ByteReader = withContext(Dispatchers.IO) {
-        val rf = sftp.open(ref.id, EnumSet.of(OpenMode.READ))
-        var pos = offset
+        val engine = sftp.sftpEngine
+        val handle = engine.request(
+            engine.newRequest(PacketType.OPEN)
+                .putString(ref.id)
+                .putUInt32(OpenMode.toMask(EnumSet.of(OpenMode.READ)).toLong())
+                .putUInt32(0)
+        ).retrieve(IO_TIMEOUT_SEC, TimeUnit.SECONDS)
+            .ensurePacketTypeIs(PacketType.HANDLE)
+            .readBytes()
+
+        // Optional file size from FSTAT so we don't send wasted READ requests past EOF.
+        val totalSize: Long? = runCatching {
+            val res = engine.request(engine.newRequest(PacketType.FSTAT).putBytes(handle))
+                .retrieve(IO_TIMEOUT_SEC, TimeUnit.SECONDS)
+                .ensurePacketTypeIs(PacketType.ATTRS)
+            val attrs = res.readFileAttributes()
+            if (attrs.type == FileMode.Type.REGULAR) attrs.size else null
+        }.getOrNull()
+
+        class PendingRead(
+            val reqOffset: Long,
+            val reqLen: Int,
+            val promise: Promise<Response, SFTPException>,
+        )
+
+        val pending = ArrayDeque<PendingRead>()
+        var nextReqOffset = offset
+        var currentChunk: ByteArray? = null
+        var currentChunkPos = 0
+        var reachedEof = totalSize != null && offset >= totalSize
+        var closed = false
+
+        fun fillPrefetch() {
+            while (!closed && !reachedEof && pending.size < MAX_IN_FLIGHT_READS) {
+                val len = if (totalSize != null) {
+                    val remaining = totalSize - nextReqOffset
+                    if (remaining <= 0L) break
+                    minOf(SFTP_CHUNK_SIZE.toLong(), remaining).toInt()
+                } else {
+                    SFTP_CHUNK_SIZE
+                }
+                val reqOff = nextReqOffset
+                val promise = engine.request(
+                    engine.newRequest(PacketType.READ)
+                        .putBytes(handle)
+                        .putUInt64(reqOff)
+                        .putUInt32(len.toLong())
+                )
+                pending.addLast(PendingRead(reqOff, len, promise))
+                nextReqOffset += len
+            }
+        }
+
+        fun fetchNextChunk(): Boolean {
+            if (closed) return false
+            fillPrefetch()
+            while (pending.isNotEmpty()) {
+                val req = pending.removeFirst()
+                val res = req.promise.retrieve(IO_TIMEOUT_SEC, TimeUnit.SECONDS)
+                when (res.type) {
+                    PacketType.DATA -> {
+                        val recvLen = res.readUInt32AsInt()
+                        if (recvLen < 0 || recvLen > req.reqLen || recvLen > res.available()) {
+                            throw SFTPException(
+                                "Bad data length $recvLen in read reply (asked for at most ${req.reqLen}, reply holds ${res.available()} bytes)"
+                            )
+                        }
+                        if (recvLen == 0) {
+                            reachedEof = true
+                            pending.clear()
+                            return false
+                        }
+                        val data = ByteArray(recvLen)
+                        System.arraycopy(res.array(), res.rpos(), data, 0, recvLen)
+                        currentChunk = data
+                        currentChunkPos = 0
+                        // Handle rare short reads before EOF by discarding stale ahead-of-line prefetches.
+                        val hitKnownEnd = totalSize != null && req.reqOffset + recvLen >= totalSize
+                        if (recvLen < req.reqLen && !hitKnownEnd) {
+                            pending.clear()
+                            nextReqOffset = req.reqOffset + recvLen
+                        }
+                        fillPrefetch()
+                        return true
+                    }
+                    PacketType.STATUS -> {
+                        res.ensureStatusIs(Response.StatusCode.EOF)
+                        reachedEof = true
+                        pending.clear()
+                        return false
+                    }
+                    else -> throw SFTPException("Unexpected packet: ${res.type}")
+                }
+            }
+            return false
+        }
+
+        if (!reachedEof) {
+            fillPrefetch()
+        }
+
         object : ByteReader {
             override suspend fun read(buffer: ByteArray, offset: Int, length: Int): Int =
                 withContext(Dispatchers.IO) {
-                    val count = rf.read(pos, buffer, offset, length)
-                    if (count > 0) pos += count
-                    count
+                    if (length == 0) return@withContext 0
+                    var totalCopied = 0
+                    while (totalCopied < length) {
+                        val chunk = currentChunk
+                        if (chunk == null || currentChunkPos >= chunk.size) {
+                            // If we already copied bytes, don't block unnecessarily on EOF when known.
+                            if (totalCopied > 0 && pending.isEmpty() && reachedEof) break
+                            if (!fetchNextChunk()) {
+                                return@withContext if (totalCopied > 0) totalCopied else -1
+                            }
+                        }
+                        val active = currentChunk ?: break
+                        val avail = active.size - currentChunkPos
+                        val toCopy = minOf(avail, length - totalCopied)
+                        System.arraycopy(active, currentChunkPos, buffer, offset + totalCopied, toCopy)
+                        currentChunkPos += toCopy
+                        totalCopied += toCopy
+                        // Clear finished chunk promptly so GC can reclaim it.
+                        if (currentChunkPos >= active.size) {
+                            currentChunk = null
+                            currentChunkPos = 0
+                            // Return once we've delivered a full chunk or more if caller wants timely progress.
+                            if (totalCopied >= SFTP_CHUNK_SIZE) break
+                        }
+                    }
+                    totalCopied
                 }
 
             override fun close() {
-                rf.close()
+                if (closed) return
+                closed = true
+                pending.clear()
+                currentChunk = null
+                runCatching {
+                    engine.request(engine.newRequest(PacketType.CLOSE).putBytes(handle))
+                        .retrieve(IO_TIMEOUT_SEC, TimeUnit.SECONDS)
+                        .ensureStatusPacketIsOK()
+                }
             }
         }
     }
@@ -222,10 +354,35 @@ class SftpFileSystem(
 
         var pos = if (isResume) spec.resumeOffset else 0L
         var closed = false
+        val inFlight = ArrayDeque<Promise<Response, SFTPException>>()
+
+        fun drainOne() {
+            val p = inFlight.removeFirst()
+            p.retrieve(IO_TIMEOUT_SEC, TimeUnit.SECONDS).ensureStatusPacketIsOK()
+        }
+
+        fun drainAll() {
+            var firstErr: Throwable? = null
+            while (inFlight.isNotEmpty()) {
+                try {
+                    drainOne()
+                } catch (t: Throwable) {
+                    if (firstErr == null) firstErr = t
+                }
+            }
+            if (firstErr != null) throw firstErr
+        }
 
         fun closeHandle() {
             if (closed) return
             closed = true
+            runCatching {
+                while (inFlight.isNotEmpty()) {
+                    runCatching {
+                        inFlight.removeFirst().retrieve(IO_TIMEOUT_SEC, TimeUnit.SECONDS)
+                    }
+                }
+            }
             runCatching {
                 engine.request(engine.newRequest(PacketType.CLOSE).putBytes(handle))
                     .retrieve(IO_TIMEOUT_SEC, TimeUnit.SECONDS)
@@ -248,24 +405,30 @@ class SftpFileSystem(
                 var written = 0
                 while (written < length) {
                     val chunk = minOf(SFTP_CHUNK_SIZE, length - written)
-                    engine.request(
+                    val promise = engine.request(
                         engine.newRequest(PacketType.WRITE)
                             .putBytes(handle)
                             .putUInt64(pos)
                             .putBytes(buffer, written, chunk)
-                    ).retrieve(IO_TIMEOUT_SEC, TimeUnit.SECONDS).ensureStatusPacketIsOK()
+                    )
+                    inFlight.addLast(promise)
                     pos += chunk
                     written += chunk
+                    while (inFlight.size >= MAX_IN_FLIGHT_WRITES) {
+                        drainOne()
+                    }
                 }
             }
 
             override suspend fun checkpoint(): Long = withContext(Dispatchers.IO) {
+                drainAll()
                 tryFsync()
                 pos
             }
 
             override suspend fun commit(mode: CommitMode): CommitResult = withContext(Dispatchers.IO) {
                 try {
+                    drainAll()
                     spec.modifiedAt?.let { instant ->
                         val sec = instant.epochSecond
                         runCatching {
@@ -384,7 +547,10 @@ class SftpFileSystem(
     }
 
     private companion object {
-        const val SFTP_CHUNK_SIZE = 32 * 1024
+        // 64 KiB chunks x 16 in-flight = 1 MiB pipelined window (well under OpenSSH's 256 KiB SFTP cap).
+        const val SFTP_CHUNK_SIZE = 64 * 1024
+        const val MAX_IN_FLIGHT_WRITES = 16
+        const val MAX_IN_FLIGHT_READS = 16
         const val IO_TIMEOUT_SEC = 30L
     }
 }

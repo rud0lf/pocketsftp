@@ -542,7 +542,7 @@ class TransferEngine(
         const val MAX_ATTEMPTS = 3
         const val DEFAULT_REWIND_BYTES = 1L * 1024L * 1024L
         const val PROGRESS_INTERVAL_MS = 500L
-        const val CHECKPOINT_INTERVAL_MS = 3_000L
-        const val BUFFER_SIZE = 64 * 1024
+        const val CHECKPOINT_INTERVAL_MS = 10_000L
+        const val BUFFER_SIZE = 256 * 1024
     }
 }
